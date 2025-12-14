@@ -39,6 +39,8 @@ from backend.services.email_service import (
     listar_emails_cadastrados
 )
 from backend.services.maps_service import calcular_rota
+from backend.services.chatwoot_integration import transferir_para_vendedor
+from backend.services.bot_grafica import processar_mensagem_bot, verificar_handoff
 
 # Configuração básica de logging
 LOG_DIR = os.path.join(os.path.dirname(__file__), "..", "logs")
@@ -160,6 +162,12 @@ async def receber_mensagem(request: Request):
                 await enviar_mensagem_whatsapp(telefone, texto_usuario)
 
                 return JSONResponse(content={"status": "bloqueado", "mensagem": "Número não autorizado"}, status_code=200)
+            if await verificar_handoff(telefone):
+                logger.info(f"⏭️ Conversa com {telefone} está em atendimento humano. Ignorando mensagem do bot.")
+                return JSONResponse(content={
+                    "status": "handoff", 
+                    "mensagem": "Conversa em atendimento humano"
+                }, status_code=200)
 
             # 🔍 Obtém o schema associado ao telefone
             schema = obter_schema_por_telefone(telefone)
@@ -178,6 +186,19 @@ async def receber_mensagem(request: Request):
                 await enviar_mensagem_whatsapp(telefone, resposta)
                 log_tempos(inicio, timestamp_whatsapp, logger, mensagem, telefone)
                 return {"status": "OK", "resposta": resposta}
+            
+            elif mensagem_lower in ["atendimento", "gráfica", "orçamento gráfica"]:
+                """
+                Inicia o bot de atendimento da gráfica
+                """
+                await processar_mensagem_bot(telefone, mensagem, "text")
+                return {"status": "OK", "resposta": "Bot de gráfica ativado"}
+
+            # Se a mensagem não corresponder a nenhum comando conhecido,
+            # verifica se está em sessão ativa do bot de gráfica
+            elif telefone in sessoes:  # sessoes é importado de bot_grafica
+                await processar_mensagem_bot(telefone, mensagem, "text")
+                return {"status": "OK", "resposta": "Processado pelo bot de gráfica"}
 
             elif mensagem_lower == "fatura paga!":
                 pagar_fatura(schema)

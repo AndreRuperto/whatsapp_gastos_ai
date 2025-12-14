@@ -28,10 +28,111 @@ async def enviar_mensagem_whatsapp(telefone, mensagem):
             response = await client.post(url, headers=headers, json=payload)
             response.raise_for_status()
             logger.info("✅ Mensagem enviada com sucesso para %s", telefone)
+            return True
     except httpx.HTTPStatusError as exc:
         logger.error("❌ Erro ao enviar mensagem: %s", exc.response.text)
+        return False
     except Exception as e:
         logger.exception("❌ Erro inesperado ao enviar mensagem:")
+        return False
+
+
+async def enviar_menu_interativo(telefone, titulo, opcoes):
+    """
+    Envia um menu interativo com botões
+    
+    Args:
+        telefone: número do destinatário
+        titulo: título do menu
+        opcoes: lista de dicts com 'id' e 'title' (max 3 opções)
+    """
+    url = f"https://graph.facebook.com/v22.0/{PHONE_ID}/messages"
+    headers = {
+        "Authorization": f"Bearer {TOKEN}",
+        "Content-Type": "application/json"
+    }
+    
+    # Monta os botões (máximo 3)
+    buttons = [
+        {"type": "reply", "reply": {"id": op["id"], "title": op["title"]}}
+        for op in opcoes[:3]
+    ]
+    
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": telefone,
+        "type": "interactive",
+        "interactive": {
+            "type": "button",
+            "body": {"text": titulo},
+            "action": {"buttons": buttons}
+        }
+    }
+    
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, headers=headers, json=payload)
+            response.raise_for_status()
+            logger.info("✅ Menu interativo enviado para %s", telefone)
+            return True
+    except Exception as e:
+        logger.exception(f"❌ Erro ao enviar menu interativo:")
+        return False
+
+
+async def enviar_lista_interativa(telefone, titulo, corpo, nome_botao, secoes):
+    """
+    Envia uma lista interativa (para mais de 3 opções)
+    
+    Args:
+        telefone: número
+        titulo: título da mensagem
+        corpo: texto do corpo
+        nome_botao: texto do botão (ex: "Ver opções")
+        secoes: lista de seções, cada uma com título e rows
+        
+    Exemplo:
+        secoes = [
+            {
+                "title": "Produtos",
+                "rows": [
+                    {"id": "banner", "title": "Banner"},
+                    {"id": "cartao", "title": "Cartão de visita"}
+                ]
+            }
+        ]
+    """
+    url = f"https://graph.facebook.com/v22.0/{PHONE_ID}/messages"
+    headers = {
+        "Authorization": f"Bearer {TOKEN}",
+        "Content-Type": "application/json"
+    }
+    
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": telefone,
+        "type": "interactive",
+        "interactive": {
+            "type": "list",
+            "header": {"type": "text", "text": titulo},
+            "body": {"text": corpo},
+            "action": {
+                "button": nome_botao,
+                "sections": secoes
+            }
+        }
+    }
+    
+    try:
+        async with httpx.AsyncClient() as client:
+            response = await client.post(url, headers=headers, json=payload)
+            response.raise_for_status()
+            logger.info("✅ Lista interativa enviada para %s", telefone)
+            return True
+    except Exception as e:
+        logger.exception(f"❌ Erro ao enviar lista interativa:")
+        return False
+
 
 async def obter_url_midia(media_id: str) -> str:
     url = f"https://graph.facebook.com/v22.0/{media_id}"
@@ -49,6 +150,7 @@ async def obter_url_midia(media_id: str) -> str:
         logger.exception(f"❌ Erro ao obter URL da mídia com ID {media_id}:")
         return None
 
+
 async def baixar_midia(url: str, caminho_destino: str):
     headers = {
         "Authorization": f"Bearer {TOKEN}"
@@ -64,6 +166,7 @@ async def baixar_midia(url: str, caminho_destino: str):
     except Exception as e:
         logger.exception(f"❌ Erro ao baixar a mídia da URL {url}:")
 
+
 async def enviar_imagem_whatsapp(telefone, caminho_imagem, caption=None):
     url = f"https://graph.facebook.com/v22.0/{PHONE_ID}/messages"
     headers = {
@@ -72,7 +175,6 @@ async def enviar_imagem_whatsapp(telefone, caminho_imagem, caption=None):
     }
     
     try:
-        # Primeiro precisamos fazer upload da imagem para os servidores do WhatsApp
         upload_url = f"https://graph.facebook.com/v22.0/{PHONE_ID}/media"
         
         with open(caminho_imagem, "rb") as image_file:
@@ -102,7 +204,6 @@ async def enviar_imagem_whatsapp(telefone, caminho_imagem, caption=None):
                     logger.error("Não foi possível obter o media_id após upload")
                     return False
                 
-                # Agora enviamos a mensagem usando o media_id
                 payload = {
                     "messaging_product": "whatsapp",
                     "recipient_type": "individual",
@@ -125,10 +226,8 @@ async def enviar_imagem_whatsapp(telefone, caminho_imagem, caption=None):
                 
     except Exception as e:
         logger.exception(f"❌ Erro ao enviar imagem: {e}")
-        # Em caso de falha, tenta enviar uma mensagem de texto informando o erro
         await enviar_mensagem_whatsapp(
             telefone, 
             "❌ Desculpe, não foi possível enviar a imagem do comprovante. Erro técnico."
         )
         return False
-        raise e

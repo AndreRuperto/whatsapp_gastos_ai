@@ -1,5 +1,9 @@
 # 🤖 Bot Financeiro via WhatsApp
 
+> **Projeto de 2025, do começo da minha trajetória.** Hoje eu faria diferente: testes automáticos, CI e as regras separadas da
+> integração com o WhatsApp, em vez de um `main.py` com mais de mil linhas. Para ver como trabalho agora:
+> [Clareza no Voto](https://github.com/AndreRuperto/clareza-no-voto), também em Python e FastAPI.
+
 Um assistente pessoal para te ajudar a controlar seus **gastos, faturas, cotações de moedas e lembretes** — tudo isso diretamente pelo WhatsApp, com mensagens simples e automações inteligentes.
 
 Este projeto foi desenvolvido com **FastAPI**, **PostgreSQL** e integração oficial com a **WhatsApp Cloud API** (Meta), proporcionando uma experiência prática, segura e totalmente automatizada.
